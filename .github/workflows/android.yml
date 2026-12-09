@@ -1,0 +1,79 @@
+name: Build Android APK + Release + Pages
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Stage APK + landing
+        run: |
+          mkdir -p site
+          cp android/landing/index.html site/index.html
+          cp android/app/build/outputs/apk/debug/app-debug.apk site/laser-police-fokker.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk laser-police-fokker.apk
+
+      - name: Publish Release (rolling tag)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "LASER POLICE FOKKER — Android (latest)"
+          body: |
+            Debug-сборка APK для управления GRBL-гравером с телефона по USB-OTG.
+            Поставь на Android (разреши установку из неизвестных источников),
+            воткни OTG-кабель в гравер, включи гравер — приложение само попросит доступ к USB.
+          files: laser-police-fokker.apk
+          prerelease: false
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

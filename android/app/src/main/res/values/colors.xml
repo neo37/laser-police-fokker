@@ -1,0 +1,12 @@
+<resources>
+    <color name="bg">#111111</color>
+    <color name="bg2">#161616</color>
+    <color name="bg3">#1E1E1E</color>
+    <color name="border">#2A2A2A</color>
+    <color name="text">#DDDDDD</color>
+    <color name="dim">#666666</color>
+    <color name="cyan">#00DDFF</color>
+    <color name="green">#00FF00</color>
+    <color name="red">#FF4444</color>
+    <color name="yellow">#FFDD00</color>
+</resources>

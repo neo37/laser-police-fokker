@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CH340 / CH341 (QinHeng) -->
+    <usb-device vendor-id="6790" product-id="29987" />
+    <!-- CP210x (Silicon Labs) -->
+    <usb-device vendor-id="4292" product-id="60000" />
+    <!-- FTDI -->
+    <usb-device vendor-id="1027" product-id="24577" />
+    <usb-device vendor-id="1027" product-id="24592" />
+    <!-- Prolific PL2303 -->
+    <usb-device vendor-id="1659" product-id="8963" />
+    <!-- Arduino / CDC ACM (Uno R3 etc.) -->
+    <usb-device vendor-id="9025" />
+    <usb-device vendor-id="10755" />
+    <usb-device vendor-id="5824" />
+</resources>

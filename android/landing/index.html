@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LASER POLICE FOKKER — Android</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d; color: #ddd; font-family: ui-monospace, Menlo, Consolas, monospace;
+    line-height: 1.65; padding: 32px 18px; max-width: 760px; margin: 0 auto;
+  }
+  h1 { color: #0df; letter-spacing: 3px; font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 28px; }
+  .dl {
+    display: inline-block; background: #0a3a0a; border: 1px solid #0f0; color: #0f0;
+    padding: 16px 28px; border-radius: 8px; text-decoration: none; font-size: 17px;
+    font-weight: bold; letter-spacing: 1px; margin: 8px 0 6px;
+  }
+  .dl:hover { background: #1a5a1a; }
+  .rel { display: block; color: #fd0; font-size: 12px; margin-bottom: 26px; text-decoration: none; }
+  h2 { color: #0df; font-size: 14px; margin: 26px 0 8px; letter-spacing: 1px; }
+  ol, ul { margin-left: 20px; }
+  li { margin-bottom: 7px; font-size: 14px; }
+  code { background: #1e1e1e; padding: 1px 6px; border-radius: 3px; color: #fd0; }
+  .warn { background: #2a1a0a; border: 1px solid #fd0; border-radius: 6px; padding: 12px 14px; margin: 20px 0; font-size: 13px; color: #ddb; }
+  .p { color: #888; font-size: 13px; margin: 18px 0; font-style: italic; }
+  footer { color: #444; font-size: 11px; margin-top: 40px; border-top: 1px solid #222; padding-top: 14px; }
+  a { color: #0df; }
+</style>
+</head>
+<body>
+  <h1>LASER&nbsp;POLICE&nbsp;FOKKER</h1>
+  <div class="sub">Управление GRBL-гравером с телефона по USB-OTG · ACMER S2 и совместимые</div>
+
+  <a class="dl" href="./laser-police-fokker.apk" download>⬇ Скачать APK</a>
+  <a class="rel" href="https://github.com/neo37/laser-police-fokker/releases/latest">…или со страницы релизов на GitHub</a>
+
+  <p class="p">Телефон здесь — не пульт к серверу, а сам контроллер. Провод входит в micro-USB,
+  выходит в гравер, и между твоим пальцем и шаговым двигателем не остаётся ни сервера, ни сети —
+  только G-код и 115200 бод.</p>
+
+  <div class="warn">
+    Нужен телефон с поддержкой <b>USB-OTG (Host mode)</b> и <b>OTG-кабель/переходник</b>
+    (micro-USB «папа» → USB-A «мама»). Без OTG телефон не сможет быть хостом для гравера.
+  </div>
+
+  <h2>Установка</h2>
+  <ol>
+    <li>Скачай APK кнопкой выше.</li>
+    <li>Открой файл — Android попросит разрешить установку из неизвестных источников. Разреши для браузера/проводника.</li>
+    <li>Установи и запусти.</li>
+  </ol>
+
+  <h2>Подключение гравера</h2>
+  <ol>
+    <li>Воткни OTG-кабель в телефон, другой конец — в USB-порт гравера. Включи гравер в питание.</li>
+    <li>Нажми <code>Подключить гравер (USB)</code> — Android спросит доступ к устройству, разреши.</li>
+    <li>Поставь лазер в начальную точку и нажми <code>⊕ Задать 0,0</code>.</li>
+    <li>Добавь картинку, размести на холсте — или размечай область лазером (крестики + СТОП) — и жми <code>▶ ГРАВИРОВАТЬ</code>.</li>
+  </ol>
+
+  <h2>Что умеет</h2>
+  <ul>
+    <li>Холст рабочего поля, перетаскивание/масштаб/поворот картинок.</li>
+    <li>Юстировка нуля и периодические паузы юстировки с логикой возврата в 0,0.</li>
+    <li>Физическая разметка прямоугольника лазером — картинка вписывается с сохранением пропорций.</li>
+    <li>B&amp;W-конвертер (Floyd-Steinberg, Atkinson, Bayer, порог) с яркостью/контрастом/гаммой.</li>
+    <li>Экспорт .gcode.</li>
+  </ul>
+
+  <div class="warn" style="border-color:#f44;background:#2a0a0a;color:#fbb">
+    Лазер — это лазер. Очки, вытяжка, не оставлять без присмотра. Софт шлёт фотоны туда,
+    куда ты скажешь, и не отвечает за то, что окажется в фокусе.
+  </div>
+
+  <footer>
+    Исходники и десктоп-версия (Django): <a href="https://github.com/neo37/laser-police-fokker">github.com/neo37/laser-police-fokker</a><br>
+    MIT. Собрано GitHub Actions.
+  </footer>
+</body>
+</html>

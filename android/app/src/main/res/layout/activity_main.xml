@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg2"
+            android:padding="8dp"
+            android:text="LASER POLICE FOKKER"
+            android:textColor="@color/cyan"
+            android:letterSpacing="0.15"
+            android:textStyle="bold" />
+
+        <com.laserpolice.fokker.WorkCanvasView
+            android:id="@+id/canvas"
+            android:layout_width="match_parent"
+            android:layout_height="340dp"
+            android:background="#0D0D0D" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <!-- USB -->
+                <TextView style="@style/Sec" android:text="USB-подключение" />
+                <TextView android:id="@+id/tvUsb" style="@style/Hint" android:text="Не подключено" />
+                <Button android:id="@+id/btnConnect" style="@style/Btn" android:text="Подключить гравер (USB)" />
+
+                <!-- Калибровка -->
+                <TextView style="@style/Sec" android:text="Юстировка (0,0)" />
+                <TextView style="@style/Hint" android:text="Поставь лазер в точку начала вручную и нажми." />
+                <Button android:id="@+id/btnCalibrate" style="@style/Btn" android:text="⊕ Задать 0,0" />
+                <TextView android:id="@+id/tvCalib" style="@style/Hint" android:text="Не задано" />
+
+                <!-- Разметка -->
+                <TextView style="@style/Sec" android:text="Разметка области лазером" />
+                <TextView style="@style/Hint" android:text="Выбери объект. Лазер пойдёт по X, ставя крестики — СТОП на левом крае, потом по Y. Затем правый-нижний угол. Картинка впишется в прямоугольник." />
+                <LinearLayout style="@style/Row">
+                    <LinearLayout style="@style/Col">
+                        <TextView style="@style/Lbl" android:text="Шаг (см)" />
+                        <EditText android:id="@+id/etMarkStep" style="@style/Num" android:text="1" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/Col">
+                        <TextView style="@style/Lbl" android:text="Пауза (с)" />
+                        <EditText android:id="@+id/etMarkDwell" style="@style/Num" android:text="0.6" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/Col">
+                        <TextView style="@style/Lbl" android:text="Крест (мм)" />
+                        <EditText android:id="@+id/etMarkCross" style="@style/Num" android:text="2" />
+                    </LinearLayout>
+                </LinearLayout>
+                <Button android:id="@+id/btnMark" style="@style/BtnYellow" android:text="▭ Разметить область" />
+
+                <!-- Объект -->
+                <TextView style="@style/Sec" android:text="Объект" />
+                <LinearLayout android:id="@+id/boxProps" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                    <LinearLayout style="@style/Row">
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="X (мм)" /><EditText android:id="@+id/etX" style="@style/Num" /></LinearLayout>
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="Y (мм)" /><EditText android:id="@+id/etY" style="@style/Num" /></LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout style="@style/Row">
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="Ширина" /><EditText android:id="@+id/etW" style="@style/Num" /></LinearLayout>
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="Высота" /><EditText android:id="@+id/etH" style="@style/Num" /></LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout style="@style/Row">
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="Масштаб ×" /><EditText android:id="@+id/etScale" style="@style/Num" android:text="1" /></LinearLayout>
+                        <LinearLayout style="@style/Col"><TextView style="@style/Lbl" android:text="Поворот °" /><EditText android:id="@+id/etRot" style="@style/Num" android:text="0" /></LinearLayout>
+                    </LinearLayout>
+                    <Button android:id="@+id/btnDelete" style="@style/BtnRed" android:text="Удалить" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvNoSel" style="@style/Hint" android:text="Выбери объект на холсте" />
+
+                <!-- Параметры гравировки -->
+                <TextView style="@style/Sec" android:text="Параметры гравировки" />
+                <TextView android:id="@+id/tvPower" style="@style/Lbl" android:text="Мощность: 65%" />
+                <SeekBar android:id="@+id/sbPower" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="65" />
+                <TextView android:id="@+id/tvSpeed" style="@style/Lbl" android:text="Скорость: 2500 мм/мин" />
+                <SeekBar android:id="@+id/sbSpeed" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="6000" android:progress="2500" />
+                <TextView android:id="@+id/tvSpacing" style="@style/Lbl" android:text="Шаг строк: 0.12 мм" />
+                <SeekBar android:id="@+id/sbSpacing" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="45" android:progress="7" />
+                <TextView android:id="@+id/tvEst" style="@style/Hint" android:text="Расчёт времени: —" />
+
+                <!-- Паузы юстировки -->
+                <TextView style="@style/Sec" android:text="Паузы юстировки за сессию" />
+                <EditText android:id="@+id/etRecal" style="@style/Num" android:text="0" android:layout_width="80dp" />
+
+                <!-- B&W -->
+                <TextView style="@style/Sec" android:text="B&amp;W Конвертер" />
+                <TextView style="@style/Lbl" android:text="Изображение" />
+                <Spinner android:id="@+id/spBwImg" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/Lbl" android:text="Метод" />
+                <Spinner android:id="@+id/spBwMethod" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView android:id="@+id/tvThresh" style="@style/Lbl" android:text="Порог: 128" />
+                <SeekBar android:id="@+id/sbThresh" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="255" android:progress="128" />
+                <TextView android:id="@+id/tvBr" style="@style/Lbl" android:text="Яркость: 1.00" />
+                <SeekBar android:id="@+id/sbBr" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="300" android:progress="100" />
+                <TextView android:id="@+id/tvCt" style="@style/Lbl" android:text="Контраст: 1.00" />
+                <SeekBar android:id="@+id/sbCt" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="300" android:progress="100" />
+                <TextView android:id="@+id/tvGm" style="@style/Lbl" android:text="Гамма: 1.00" />
+                <SeekBar android:id="@+id/sbGm" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="300" android:progress="100" />
+                <TextView android:id="@+id/tvBl" style="@style/Lbl" android:text="Blur: 0.0" />
+                <SeekBar android:id="@+id/sbBl" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="20" android:progress="0" />
+                <LinearLayout style="@style/Row">
+                    <CheckBox android:id="@+id/cbSharpen" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Резкость" android:textColor="@color/text" />
+                    <CheckBox android:id="@+id/cbInvert" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Инверт" android:textColor="@color/text" />
+                </LinearLayout>
+                <RadioGroup android:id="@+id/rgMode" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <RadioButton android:id="@+id/rbBw" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Чёрный / Белый" android:textColor="@color/text" android:checked="true" />
+                    <RadioButton android:id="@+id/rbTW" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Чёрный / Прозрачный" android:textColor="@color/text" />
+                    <RadioButton android:id="@+id/rbTB" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Белый / Прозрачный" android:textColor="@color/text" />
+                </RadioGroup>
+                <ImageView android:id="@+id/ivBwPreview" android:layout_width="match_parent" android:layout_height="120dp" android:scaleType="fitCenter" android:background="#111111" android:visibility="gone" />
+                <LinearLayout style="@style/Row">
+                    <Button android:id="@+id/btnBwConvert" style="@style/BtnFlex" android:text="Конвертировать" />
+                    <Button android:id="@+id/btnBwAdd" style="@style/BtnFlex" android:text="На холст" android:enabled="false" />
+                </LinearLayout>
+                <TextView android:id="@+id/tvBwStatus" style="@style/Hint" android:text="" />
+
+                <!-- Галерея -->
+                <TextView style="@style/Sec" android:text="Изображения" />
+                <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:id="@+id/llGallery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+                </HorizontalScrollView>
+                <Button android:id="@+id/btnAddImage" style="@style/Btn" android:text="+ Добавить изображение" />
+
+                <!-- G-code -->
+                <TextView style="@style/Sec" android:text="G-code" />
+                <Button android:id="@+id/btnSaveGcode" style="@style/BtnYellow" android:text="⬇ Сохранить .gcode" />
+                <TextView android:id="@+id/tvGcodeInfo" style="@style/Hint" android:text="" />
+
+                <View android:layout_width="match_parent" android:layout_height="12dp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Нижняя панель -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:background="@color/bg2" android:orientation="vertical" android:padding="8dp">
+            <LinearLayout style="@style/Row">
+                <Button android:id="@+id/btnEngrave" style="@style/BtnGreen" android:text="▶ ГРАВИРОВАТЬ" android:enabled="false" />
+                <Button android:id="@+id/btnStop" style="@style/BtnRed" android:text="■ СТОП" />
+            </LinearLayout>
+            <ProgressBar android:id="@+id/pbProgress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:progress="0" />
+            <TextView android:id="@+id/tvStatus" style="@style/Hint" android:text="Готов" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Оверлей: нужна юстировка -->
+    <LinearLayout android:id="@+id/ovHoming" style="@style/Overlay" android:visibility="gone">
+        <LinearLayout style="@style/OvBox">
+            <TextView style="@style/OvTitle" android:text="⚠ ЛАЗЕР НЕ В НАЧАЛЬНОЙ ТОЧКЕ" android:textColor="@color/red" />
+            <TextView style="@style/OvText" android:text="Задание прервано — головка в неизвестной позиции. Переместите её в 0,0 и задайте ноль заново." />
+            <Button android:id="@+id/btnHomingOk" style="@style/Btn" android:text="Понял" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Оверлей: пауза юстировки -->
+    <LinearLayout android:id="@+id/ovRecal" style="@style/Overlay" android:visibility="gone">
+        <LinearLayout style="@style/OvBox">
+            <TextView style="@style/OvTitle" android:text="ПАУЗА ЮСТИРОВКИ" android:textColor="@color/cyan" />
+            <TextView android:id="@+id/tvRecalMsg" style="@style/OvText" android:text="Лазер вернулся в 0,0. Проверь позицию." />
+            <LinearLayout style="@style/Row">
+                <Button android:id="@+id/btnRecalContinue" style="@style/BtnGreen" android:text="✓ Продолжить" />
+                <Button android:id="@+id/btnRecalRezero" style="@style/BtnYellow" android:text="⊕ Переюстировать" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Оверлей: разметка -->
+    <LinearLayout android:id="@+id/ovMark" style="@style/Overlay" android:visibility="gone">
+        <LinearLayout style="@style/OvBox">
+            <TextView style="@style/OvTitle" android:text="РАЗМЕТКА ОБЛАСТИ" android:textColor="@color/yellow" />
+            <TextView android:id="@+id/tvMarkProgress" style="@style/OvText" android:text="" />
+            <TextView android:id="@+id/tvMarkPhase" style="@style/OvText" android:text="Запуск…" />
+            <TextView android:id="@+id/tvMarkPos" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/cyan" android:textSize="18sp" android:textStyle="bold" android:text="—" android:layout_gravity="center_horizontal" android:paddingBottom="10dp" />
+            <Button android:id="@+id/btnMarkStop" style="@style/BtnRed" android:text="■ СТОП — ЗАФИКСИРОВАТЬ"
+                android:layout_width="match_parent" android:minHeight="64dp" android:textSize="18sp" />
+            <Button android:id="@+id/btnMarkAbort" style="@style/Btn" android:text="Отменить разметку" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

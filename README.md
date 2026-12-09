@@ -165,6 +165,30 @@ Across enough sessions, this data will tell you whether your machine drifts at a
 
 ---
 
+## Android (управление с телефона по USB-OTG)
+
+В папке `android/` — нативное приложение, которое делает телефон самостоятельным
+контроллером гравера: без сервера, без сети. Провод входит в micro-USB телефона,
+выходит в гравер; приложение открывает USB-serial напрямую (CH340/CP210x/FTDI/CDC)
+и шлёт тот же G-код, что и десктоп. Полный порт: холст, юстировка, паузы юстировки,
+физическая разметка прямоугольника лазером, B&W-конвертер, экспорт .gcode.
+
+Требуется телефон с поддержкой USB-OTG (Host mode) и OTG-кабель (micro-USB → USB-A).
+
+**Скачать готовый APK** — страница GitHub Pages: https://neo37.github.io/laser-police-fokker/
+(и в [releases](https://github.com/neo37/laser-police-fokker/releases/latest)).
+Сборка APK, релиз и публикация лендинга автоматизированы в
+`.github/workflows/android.yml` (GitHub Actions).
+
+Локальная сборка:
+```bash
+cd android
+./gradlew :app:assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk
+```
+
+---
+
 ## License
 
 MIT. Use it, modify it, engrave it onto something.
