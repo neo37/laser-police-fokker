@@ -336,6 +336,79 @@ header h1 { font-size: 15px; color: var(--cyan); letter-spacing: 3px; }
 }
 #btn-recal-rezero:hover { background: #2a2a1a; }
 
+/* ── Marking section + overlay ────────────────────────── */
+#btn-mark {
+  width: 100%;
+  padding: 7px;
+  background: #2a1a0a;
+  border: 1px solid var(--yellow);
+  color: var(--yellow);
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+#btn-mark:hover    { background: #3a2a10; }
+#btn-mark:disabled { opacity: .4; cursor: default; }
+
+#mark-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.8);
+  z-index: 150;
+  align-items: center;
+  justify-content: center;
+}
+#mark-overlay.show { display: flex; }
+#mark-box {
+  background: #161616;
+  border: 2px solid var(--yellow);
+  border-radius: 6px;
+  padding: 26px 34px;
+  text-align: center;
+  min-width: 380px;
+  max-width: 460px;
+}
+#mark-box h2 { color: var(--yellow); font-size: 13px; letter-spacing: 2px; margin-bottom: 14px; }
+#mark-phase  { font-size: 12px; color: #ccc; line-height: 1.6; margin-bottom: 8px; min-height: 36px; }
+#mark-pos    { font-size: 15px; color: var(--cyan); margin-bottom: 6px; font-weight: bold; }
+#mark-progress { font-size: 11px; color: #777; margin-bottom: 18px; }
+.mark-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: #333; margin: 0 2px; vertical-align: middle;
+}
+.mark-dot.done { background: var(--green); }
+.mark-dot.cur  { background: var(--yellow); }
+#btn-mark-stop {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  background: #3a0a0a;
+  border: 2px solid var(--red);
+  color: var(--red);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+#btn-mark-stop:hover { background: #5a1a1a; }
+#btn-mark-abort {
+  padding: 6px 18px;
+  background: #1a1a1a;
+  border: 1px solid #555;
+  color: #999;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 11px;
+}
+#btn-mark-abort:hover { border-color: #888; color: #ccc; }
+
 /* ── Footer ──────────────────────────────────────── */
 footer {
   background: var(--bg2);
@@ -465,6 +538,36 @@ footer {
       </div>
       <button id="btn-calibrate" onclick="doCalibrate()">⊕ Задать 0,0</button>
       <div id="calib-indicator">Не задано</div>
+    </div>
+
+    <!-- ── Rectangle marking (физическая разметка лазером) ── -->
+    <div class="rp-section">
+      <h2>Разметка области лазером</h2>
+      <div style="font-size:10px;color:#555;line-height:1.5;margin-bottom:8px">
+        Выбери объект на холсте.<br>
+        Лазер поедет по оси X, в каждой точке ставя крестик.<br>
+        Нажми СТОП на левом крае → потом так же по Y (верх).<br>
+        Затем всё повторится для правого-нижнего угла.<br>
+        Картинка впишется в прямоугольник (пропорции сохранятся).
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Шаг (см)</label>
+          <input type="number" id="mark-step" step="0.5" min="0.1" value="1">
+        </div>
+        <div class="field">
+          <label>Пауза (с)</label>
+          <input type="number" id="mark-dwell" step="0.1" min="0.1" value="0.6">
+        </div>
+      </div>
+      <div class="field">
+        <label>Размер крестика (мм)</label>
+        <input type="number" id="mark-cross" step="0.5" min="0.4" value="2">
+      </div>
+      <div style="font-size:10px;color:#444;margin-bottom:8px">
+        Крестики жгутся мощностью гравировки (слайдер ниже).
+      </div>
+      <button id="btn-mark" onclick="startMarking()">▭ Разметить область</button>
     </div>
 
     <div class="rp-section" id="props-section">
@@ -706,6 +809,18 @@ footer {
   </div>
 </div>
 
+<!-- ── Rectangle marking overlay ──────────────────── -->
+<div id="mark-overlay">
+  <div id="mark-box">
+    <h2>РАЗМЕТКА ОБЛАСТИ</h2>
+    <div id="mark-progress"></div>
+    <div id="mark-phase">Запуск…</div>
+    <div id="mark-pos">—</div>
+    <button id="btn-mark-stop" onclick="markStopAxis()">■ СТОП — ЗАФИКСИРОВАТЬ</button>
+    <button id="btn-mark-abort" onclick="markAbort()">Отменить разметку</button>
+  </div>
+</div>
+
 <!-- ── Recalibration pause overlay ──────────────── -->
 <div id="recal-overlay">
   <div id="recal-box">
@@ -739,6 +854,7 @@ const ctx    = canvas.getContext('2d');
 let objects   = [];     // array of placement objects
 let selIdx    = -1;     // index of selected object in `objects`
 let dragMode  = null;   // null | 'move' | 'resize' | 'rotate'
+let markRect  = null;   // {left,right,bottom,top} мм — последний размеченный прямоугольник
 
 // drag state
 let dragStart = { mx: 0, my: 0 };   // mouse at drag start (canvas px)
@@ -938,9 +1054,29 @@ function drawObjects() {
   }
 }
 
+function drawMarkRect() {
+  if (!markRect) return;
+  const tl = mmToCanvas(markRect.left,  markRect.top);
+  const br = mmToCanvas(markRect.right, markRect.bottom);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,221,0,0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fd0';
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'left';
+  const w = (markRect.right - markRect.left).toFixed(0);
+  const h = (markRect.top - markRect.bottom).toFixed(0);
+  ctx.fillText(`${w}×${h} мм`, tl.x + 3, tl.y - 4);
+  ctx.restore();
+}
+
 function render() {
   rafPending = false;
   drawGrid();
+  drawMarkRect();
   drawObjects();
 }
 
@@ -1430,6 +1566,163 @@ async function doCalibrate() {
   btn.disabled = false;
 }
 
+// ── Rectangle marking (физическая разметка лазером) ─────
+let _markPoll = null;
+
+async function startMarking() {
+  if (selIdx < 0 || selIdx >= objects.length) {
+    alert('Сначала выбери изображение на холсте — в его прямоугольник впишется картинка.');
+    return;
+  }
+  const body = {
+    spacing: (parseFloat(g('mark-step').value)  || 1) * 10,   // см → мм
+    cross:    parseFloat(g('mark-cross').value) || 2,
+    dwell:    parseFloat(g('mark-dwell').value) || 0.6,
+    power:    parseInt(g('power').value),                     // мощность гравировки
+    speed:    parseInt(g('speed').value),
+  };
+  g('btn-mark').disabled = true;
+  try {
+    const r = await fetch('/api/mark/begin/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!d.ok) { alert('Не удалось начать: ' + d.msg); g('btn-mark').disabled = false; return; }
+    g('mark-phase').textContent    = 'Запуск…';
+    g('mark-pos').textContent      = '—';
+    g('mark-progress').innerHTML   = '';
+    g('btn-mark-stop').disabled    = false;
+    g('mark-overlay').classList.add('show');
+    pollMarking();
+  } catch (e) {
+    alert('Нет связи с сервером');
+    g('btn-mark').disabled = false;
+  }
+}
+
+function markDots(cornerIdx, axis) {
+  // 4 этапа: угол1-X, угол1-Y, угол2-X, угол2-Y
+  const cur = cornerIdx * 2 + (axis === 'y' ? 1 : 0);
+  let html = '';
+  for (let i = 0; i < 4; i++) {
+    const cls = i < cur ? 'done' : (i === cur ? 'cur' : '');
+    html += `<span class="mark-dot ${cls}"></span>`;
+  }
+  return html;
+}
+
+function pollMarking() {
+  clearTimeout(_markPoll);
+  _markPoll = setTimeout(async () => {
+    let d;
+    try {
+      const r = await fetch('/api/status/');
+      d = await r.json();
+    } catch (e) { pollMarking(); return; }
+
+    if (d.status === 'marking') {
+      const ci   = d.mark_corner || 0;
+      const axis = d.mark_axis || 'x';
+      const name = ci === 0 ? 'верхний-левый' : 'нижний-правый';
+      g('mark-progress').innerHTML = markDots(ci, axis);
+      g('mark-phase').innerHTML =
+        `Угол <b>${ci + 1}</b> (${name}) — ось <b style="color:var(--yellow)">${axis.toUpperCase()}</b><br>` +
+        (axis === 'x'
+          ? 'Лазер ползёт вправо. Нажми СТОП на нужном крае по X.'
+          : 'Лазер ползёт вверх. Нажми СТОП на нужном крае по Y.');
+      g('mark-pos').textContent = `X ${d.mark_x} · Y ${d.mark_y} мм`;
+      g('btn-mark-stop').disabled = false;
+      pollMarking();
+      return;
+    }
+
+    if (d.status === 'mark_done' && d.mark_corners && d.mark_corners.length === 2) {
+      finishMarking(d.mark_corners);
+      return;
+    }
+    if (d.status === 'mark_aborted') {
+      g('mark-overlay').classList.remove('show');
+      g('btn-mark').disabled = false;
+      return;
+    }
+    if (d.status === 'error') {
+      g('mark-phase').textContent = '✗ ' + d.message;
+      g('mark-pos').textContent   = '';
+      g('btn-mark-stop').disabled = true;
+      setTimeout(() => {
+        g('mark-overlay').classList.remove('show');
+        g('btn-mark').disabled = false;
+      }, 2500);
+      return;
+    }
+    // ещё не стартовало — подождём
+    pollMarking();
+  }, 300);
+}
+
+async function markStopAxis() {
+  g('btn-mark-stop').disabled = true;
+  try {
+    await fetch('/api/mark/stop/', { method: 'POST' });
+  } catch (_) {}
+}
+
+async function markAbort() {
+  try { await fetch('/api/mark/abort/', { method: 'POST' }); } catch (_) {}
+  clearTimeout(_markPoll);
+  g('mark-overlay').classList.remove('show');
+  g('btn-mark').disabled = false;
+}
+
+function finishMarking(corners) {
+  clearTimeout(_markPoll);
+  g('mark-overlay').classList.remove('show');
+  g('btn-mark').disabled = false;
+
+  const [c0, c1] = corners;             // c0 = верхний-левый, c1 = нижний-правый
+  const left   = Math.min(c0[0], c1[0]);
+  const right  = Math.max(c0[0], c1[0]);
+  const bottom = Math.min(c0[1], c1[1]);
+  const top    = Math.max(c0[1], c1[1]);
+  markRect = { left, right, bottom, top };
+
+  const rectW = right - left;
+  const rectH = top - bottom;
+  if (rectW < 1 || rectH < 1) {
+    g('status-msg').textContent = 'Прямоугольник слишком мал';
+    scheduleRender();
+    return;
+  }
+
+  if (selIdx >= 0 && selIdx < objects.length) {
+    const obj = objects[selIdx];
+    // соотношение сторон картинки (по natural, иначе по текущему w/h)
+    let ar = (obj.img && obj.img.naturalWidth)
+      ? obj.img.naturalWidth / obj.img.naturalHeight
+      : (obj.w / obj.h);
+    if (!isFinite(ar) || ar <= 0) ar = 1;
+
+    let w, h;
+    if (rectW / rectH > ar) {   // поле шире картинки → упираемся в высоту
+      h = rectH; w = h * ar;
+    } else {                    // упираемся в ширину
+      w = rectW; h = w / ar;
+    }
+    obj.w = w;
+    obj.h = h;
+    obj.x = left   + (rectW - w) / 2;   // центрируем в прямоугольнике
+    obj.y = bottom + (rectH - h) / 2;
+    obj.origW = w;   // новая база масштаба
+    obj.origH = h;
+    updatePropsFields();
+    recalcTime();
+  }
+  g('status-msg').textContent = `Размечено: ${rectW.toFixed(0)}×${rectH.toFixed(0)} мм`;
+  scheduleRender();
+}
+
 // ── Recalibration pause ────────────────────────────────
 async function resumeRecal(action) {
   g('btn-recal-continue').disabled = true;
@@ -1634,7 +1927,13 @@ loadImages();
       g('btn-engrave').textContent       = '⚠ Задай 0,0';
     }
 
-    if (!['idle', 'done', 'stopped', 'error'].includes(d.status)) startStream();
+    if (d.status === 'marking') {
+      g('mark-overlay').classList.add('show');
+      g('btn-mark').disabled = true;
+      pollMarking();
+    } else if (!['idle', 'done', 'stopped', 'error', 'mark_done', 'mark_aborted'].includes(d.status)) {
+      startStream();
+    }
   } catch (_) {}
 })();
 </script>

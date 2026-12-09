@@ -120,6 +120,35 @@ def api_resume_recal(request):
     return JsonResponse({'ok': ok, 'msg': msg})
 
 
+# ── Rectangle marking ─────────────────────────────────────────────────────────
+
+@csrf_exempt
+def api_mark_begin(request):
+    d       = json.loads(request.body)
+    spacing = float(d.get('spacing', 10.0))   # шаг обхода, мм (1 см по умолчанию)
+    cross   = float(d.get('cross',   2.0))    # размер крестика, мм
+    power   = int(d.get('power',   settings.DEFAULT_POWER))
+    speed   = int(d.get('speed',   settings.DEFAULT_SPEED))
+    dwell   = float(d.get('dwell',   0.6))    # пауза на точке, с
+    spacing = max(0.5, min(spacing, 100.0))
+    cross   = max(0.4, min(cross,   20.0))
+    dwell   = max(0.1, min(dwell,   10.0))
+    ok, msg = engraver.mark_begin(spacing, cross, power, speed, dwell)
+    return JsonResponse({'ok': ok, 'msg': msg})
+
+
+@csrf_exempt
+def api_mark_stop(request):
+    ok, msg = engraver.mark_stop_axis()
+    return JsonResponse({'ok': ok, 'msg': msg})
+
+
+@csrf_exempt
+def api_mark_abort(request):
+    ok, msg = engraver.mark_abort()
+    return JsonResponse({'ok': ok, 'msg': msg})
+
+
 # ── Recalibration log ────────────────────────────────────────────────────────
 
 def api_recal_log(request):

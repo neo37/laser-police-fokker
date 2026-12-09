@@ -24,6 +24,16 @@ class _State:
         # session tracking for log
         self.session_id    = None
         self.job_start     = None
+        # ── Rectangle marking (физическая разметка области лазером) ──
+        self.marking       = False
+        self.mark_corner   = 0       # 0 = верхний-левый, 1 = нижний-правый
+        self.mark_axis     = 'x'     # 'x' | 'y' — текущая ось обхода
+        self.mark_x        = 0.0     # текущая позиция головы, мм
+        self.mark_y        = 0.0
+        self.mark_corners  = []      # [[x,y], [x,y]] — зафиксированные углы
+        self._mark_stop    = threading.Event()   # зафиксировать текущую ось
+        self._mark_abort   = threading.Event()   # отменить всю разметку
+        self.mark_thread   = None
 
     def reset(self):
         self._stop.clear()
@@ -211,6 +221,8 @@ def calibrate():
     """
     if state.thread and state.thread.is_alive():
         return False, 'Идёт гравировка, подождите'
+    if state.mark_thread and state.mark_thread.is_alive():
+        return False, 'Идёт разметка, подождите'
 
     state.close_ser()
     state.origin_set = False
@@ -444,11 +456,190 @@ def read_gcode_file(filename):
         return f.readlines()
 
 
+# ── Rectangle marking (физическая разметка области) ───────────────────────────
+#
+# Голова ползёт по одной оси с шагом `spacing` мм, в каждой точке прожигает
+# маленький крестик и замирает на `dwell` секунд. Пока она замерла, оператор
+# может нажать СТОП — та точка становится координатой угла по этой оси. Сначала
+# обходится X, потом Y; так набираются два угла (верхний-левый и нижний-правый).
+# Между человеком, который смотрит на крестик, и станком, который его прожёг,
+# нет ничего, кроме полусекундной паузы — и в эту паузу укладывается всё
+# решение.
+
+class _MarkAbort(Exception):
+    pass
+
+
+def _mark_goto(ser, x, y, speed):
+    ser.write(f'G0 X{x:.3f} Y{y:.3f}\n'.encode())
+    _readline_ok(ser, state._mark_abort, timeout=30)
+
+
+def _mark_cross(ser, x, y, cross, power, speed):
+    """Прожечь маленький крестик с центром в (x, y). Концы зажаты в рабочее поле."""
+    h  = cross / 2.0
+    ww = settings.WORK_WIDTH_MM
+    wh = settings.WORK_HEIGHT_MM
+    x0 = max(0.0, x - h); x1 = min(ww, x + h)
+    y0 = max(0.0, y - h); y1 = min(wh, y + h)
+    # горизонтальный штрих
+    ser.write(f'G0 X{x0:.3f} Y{y:.3f}\n'.encode()); _readline_ok(ser, state._mark_abort)
+    ser.write(f'M3 S{power}\n'.encode());            _readline_ok(ser, state._mark_abort)
+    ser.write(f'G1 F{speed} X{x1:.3f}\n'.encode());  _readline_ok(ser, state._mark_abort)
+    ser.write(b'M5\n');                              _readline_ok(ser, state._mark_abort)
+    # вертикальный штрих
+    ser.write(f'G0 X{x:.3f} Y{y0:.3f}\n'.encode());  _readline_ok(ser, state._mark_abort)
+    ser.write(f'M3 S{power}\n'.encode());            _readline_ok(ser, state._mark_abort)
+    ser.write(f'G1 F{speed} Y{y1:.3f}\n'.encode());  _readline_ok(ser, state._mark_abort)
+    ser.write(b'M5\n');                              _readline_ok(ser, state._mark_abort)
+
+
+_CORNER_NAMES = ['верхний-левый', 'нижний-правый']
+
+
+def _mark_sweep_axis(ser, axis, fixed_x, spacing, cross, power, speed, dwell, corner_i):
+    """Обойти одну ось шагами, вернуть зафиксированную координату (мм)."""
+    limit = settings.WORK_WIDTH_MM if axis == 'x' else settings.WORK_HEIGHT_MM
+    state.mark_axis = axis
+    state._mark_stop.clear()
+    pos = 0.0
+    while True:
+        if state._mark_abort.is_set():
+            raise _MarkAbort()
+
+        if axis == 'x':
+            x, y = pos, 0.0
+        else:
+            x, y = fixed_x, pos
+
+        state.message = (
+            f'Угол {corner_i + 1} ({_CORNER_NAMES[corner_i]}): ось {axis.upper()} '
+            f'= {pos:.0f} мм — СТОП чтобы зафиксировать'
+        )
+        _mark_goto(ser, x, y, speed)
+        _mark_cross(ser, x, y, cross, power, speed)
+        state.mark_x, state.mark_y = x, y
+
+        # пауза: оператор может нажать СТОП
+        end = time.time() + dwell
+        while time.time() < end:
+            if state._mark_stop.is_set() or state._mark_abort.is_set():
+                break
+            time.sleep(0.02)
+
+        if state._mark_abort.is_set():
+            raise _MarkAbort()
+        if state._mark_stop.is_set():
+            state._mark_stop.clear()
+            return pos
+
+        pos += spacing
+        if pos > limit + 1e-6:
+            return limit   # дошли до края поля — фиксируем край
+
+
+def _mark_worker(spacing, cross, power, speed, dwell):
+    ser = None
+    try:
+        existing = state.get_ser()
+        if state.origin_set and existing and existing.is_open:
+            ser = existing
+            ser.write(b'$X\n'); time.sleep(0.3); ser.flushInput()
+        else:
+            ser = _open_fresh_serial()
+            state.set_ser(ser)
+            ser.write(b'\x18'); time.sleep(2); ser.flushInput()
+            ser.write(b'$X\n'); time.sleep(0.5); ser.flushInput()
+            ser.write(b'G92 X0 Y0\n'); time.sleep(0.3); ser.flushInput()
+            state.origin_set   = True
+            state.needs_homing = False
+
+        ser.write(b'G21\n'); _readline_ok(ser, state._mark_abort)
+        ser.write(b'G90\n'); _readline_ok(ser, state._mark_abort)
+        ser.write(b'M5\n');  _readline_ok(ser, state._mark_abort)
+
+        corners = []
+        for ci in range(2):
+            state.mark_corner = ci
+            cx = _mark_sweep_axis(ser, 'x', 0.0, spacing, cross, power, speed, dwell, ci)
+            cy = _mark_sweep_axis(ser, 'y', cx,  spacing, cross, power, speed, dwell, ci)
+            corners.append([round(cx, 2), round(cy, 2)])
+            state.mark_corners = list(corners)
+
+        # припарковаться в 0,0
+        ser.write(b'M5\n');        _readline_ok(ser, state._mark_abort)
+        ser.write(b'G0 X0 Y0\n');  _readline_ok(ser, state._mark_abort, timeout=60)
+
+        state.marking = False
+        state.status  = 'mark_done'
+        state.message = f'Разметка завершена: {corners[0]} → {corners[1]}'
+
+    except _MarkAbort:
+        try:
+            ser.write(b'M5\n')
+        except Exception:
+            pass
+        state.marking = False
+        state.status  = 'mark_aborted'
+        state.message = 'Разметка отменена'
+    except serial.SerialException as e:
+        state.marking = False
+        state.status  = 'error'
+        state.message = f'Порт недоступен: {e}'
+        state.close_ser()
+    except Exception as e:
+        state.marking = False
+        state.status  = 'error'
+        state.message = f'Ошибка разметки: {e}'
+
+
+def mark_begin(spacing, cross, power, speed, dwell):
+    if state.thread and state.thread.is_alive():
+        return False, 'Идёт гравировка, подождите'
+    if state.mark_thread and state.mark_thread.is_alive():
+        return False, 'Разметка уже идёт'
+
+    state._mark_abort.clear()
+    state._mark_stop.clear()
+    state.mark_corners = []
+    state.mark_corner  = 0
+    state.mark_axis    = 'x'
+    state.mark_x       = 0.0
+    state.mark_y       = 0.0
+    state.marking      = True
+    state.status       = 'marking'
+    state.message      = 'Разметка: угол 1 (верхний-левый), ось X'
+
+    state.mark_thread = threading.Thread(
+        target=_mark_worker,
+        args=(spacing, cross, power, speed, dwell),
+        daemon=True,
+    )
+    state.mark_thread.start()
+    return True, 'Запущено'
+
+
+def mark_stop_axis():
+    if not state.marking:
+        return False, 'Разметка не активна'
+    state._mark_stop.set()
+    return True, 'OK'
+
+
+def mark_abort():
+    state._mark_abort.set()
+    state._mark_stop.set()
+    state.marking = False
+    return True, 'OK'
+
+
 # ── Public API ───────────────────────────────────────────────────────────────
 
 def start_layout(layout, power, speed, spacing, recal_count=0):
     if state.thread and state.thread.is_alive():
         return False, 'Уже выполняется'
+    if state.mark_thread and state.mark_thread.is_alive():
+        return False, 'Идёт разметка — дождитесь или отмените'
     if state.needs_homing and not state.origin_set:
         return False, 'NEEDS_HOMING'
     state.reset()
@@ -503,6 +694,12 @@ def get_status():
         'needs_homing':  state.needs_homing,
         'recal_idx':     state.recal_idx,
         'recal_total':   state.recal_total,
+        'marking':       state.marking,
+        'mark_corner':   state.mark_corner,
+        'mark_axis':     state.mark_axis,
+        'mark_x':        round(state.mark_x, 2),
+        'mark_y':        round(state.mark_y, 2),
+        'mark_corners':  state.mark_corners,
     }
 
 

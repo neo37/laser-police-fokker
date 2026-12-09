@@ -113,6 +113,22 @@ If the connection drops (power cycle, cable pulled, cosmic ray event), `state.or
 
 ---
 
+## Marking the Rectangle — Where Intention Meets Aluminium
+
+There is a particular species of problem that no amount of on-screen millimeters will solve: you are holding a piece of plywood of irregular shape, it is lying on the bed at an angle only slightly related to the coordinate axes, and you want the image *there* — inside that specific region bounded by the grain and the burn marks from last time. The canvas does not know about your plywood. The canvas knows about a 300×300 abstraction. Your plywood is a fact; the canvas is a theory.
+
+The marking mode closes the gap by letting the machine itself ask the workpiece where its corners are.
+
+You select an image on the canvas — this is important, because the rectangle you are about to mark will become *its* frame — and press **▭ Разметить область**. The head then begins to crawl along the X axis, and at every centimeter it pauses and burns a tiny cross: a little `+`, two strokes a couple of millimeters across. It is marking its own passage, the way a surveyor leaves stakes. You watch the crosses march across the material, and at the exact moment the head arrives at the left edge of where you want the picture, you press the large red **СТОП**. That X is now fixed. The head then crawls along Y, dropping crosses, until you stop it at the top edge. That is the first corner — the top-left — recorded not as a number you typed but as a place the laser physically visited.
+
+Then it does the whole thing again for the bottom-right corner.
+
+Two corners define a rectangle. The image is scaled to fit inside it — proportions preserved, because a stretched engraving is a small tragedy — and centered. A dashed yellow outline appears on the canvas showing exactly what the machine measured. The abstraction and the plywood have, for one brief moment, agreed with each other.
+
+The crosses are burned at your current engraving power, so they are permanent. This is deliberate. They are not a bug; they are fiducial marks, and on a second run they tell you where the first run thought the world was.
+
+---
+
 ## The Calibration Log
 
 `recal_log.jsonl` — one JSON object per pause event:
@@ -135,6 +151,9 @@ Across enough sessions, this data will tell you whether your machine drifts at a
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/calibrate/` | Connect, reset, unlock, `G92 X0 Y0`. Keeps connection open. |
+| `POST` | `/api/mark/begin/` | Start physical rectangle marking (jog-and-cross) |
+| `POST` | `/api/mark/stop/` | Freeze the current axis at the head's position |
+| `POST` | `/api/mark/abort/` | Cancel marking, laser off, stay put |
 | `POST` | `/api/engrave-layout/` | Start engraving job with layout JSON |
 | `POST` | `/api/resume-recal/` | Unblock calibration pause (`action`: `continue` or `recalibrate`) |
 | `POST` | `/api/stop/` | Emergency stop |
