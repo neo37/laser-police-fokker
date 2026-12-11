@@ -34,6 +34,12 @@ class _State:
         self._mark_stop    = threading.Event()   # зафиксировать текущую ось
         self._mark_abort   = threading.Event()   # отменить всю разметку
         self.mark_thread   = None
+        # ── Пульт (ручной джог) ──
+        self.jogging       = False
+        self.jog_x         = 0.0     # позиция головы относительно 0,0, мм
+        self.jog_y         = 0.0
+        self.jog_use_g1    = False   # True если GRBL не понял $J= — двигаем через G1
+        self._jog_lock     = threading.Lock()
 
     def reset(self):
         self._stop.clear()
@@ -223,6 +229,8 @@ def calibrate():
         return False, 'Идёт гравировка, подождите'
     if state.mark_thread and state.mark_thread.is_alive():
         return False, 'Идёт разметка, подождите'
+    if state.jogging:
+        return False, 'Открыт пульт — сначала закройте его'
 
     state.close_ser()
     state.origin_set = False
@@ -598,6 +606,8 @@ def mark_begin(spacing, cross, power, speed, dwell):
         return False, 'Идёт гравировка, подождите'
     if state.mark_thread and state.mark_thread.is_alive():
         return False, 'Разметка уже идёт'
+    if state.jogging:
+        return False, 'Открыт пульт — сначала закройте его'
 
     state._mark_abort.clear()
     state._mark_stop.clear()
@@ -633,6 +643,234 @@ def mark_abort():
     return True, 'OK'
 
 
+# ── Пульт: ручное перемещение головы ─────────────────────────────────────────
+#
+# Оператор двигает голову кнопками, как пультом. Позиция считается от 0,0
+# (точки, заданной юстировкой или открытием пульта) и зажата в рабочее поле:
+# уехать «за ноль» нельзя — такой шаг просто не отправляется в станок.
+# Каждое перемещение ждёт, пока GRBL доложит Idle, поэтому зажатая кнопка
+# не набивает очередь движений, которые потом доедут уже после отпускания.
+
+def _read_line(ser, timeout):
+    end = time.time() + timeout
+    buf = b''
+    while time.time() < end:
+        if ser.in_waiting:
+            ch = ser.read(1)
+            if ch == b'\n':
+                return buf.decode('utf-8', errors='replace').strip()
+            if ch != b'\r':
+                buf += ch
+        else:
+            time.sleep(0.003)
+    return None
+
+
+def _cmd(ser, line, timeout=10):
+    """Отправить строку, дождаться ok/error. Отчёты статуса '<…>' пропускаются."""
+    ser.write((line + '\n').encode())
+    end = time.time() + timeout
+    while time.time() < end:
+        resp = _read_line(ser, max(0.05, end - time.time()))
+        if resp is None:
+            break
+        low = resp.lower()
+        if low == 'ok':
+            return True, 'ok'
+        if low.startswith('error'):
+            return False, resp
+        if low.startswith('alarm'):
+            return False, resp
+    return False, 'timeout'
+
+
+def _wait_idle(ser, timeout=60):
+    """Опрашивать '?' пока GRBL не скажет Idle. False — Alarm или таймаут."""
+    end = time.time() + timeout
+    while time.time() < end:
+        ser.write(b'?')
+        t = time.time() + 0.3
+        while time.time() < t:
+            resp = _read_line(ser, 0.3)
+            if resp is None:
+                break
+            if resp.startswith('<'):
+                st = resp[1:].split('|')[0].split(':')[0]
+                if st == 'Idle':
+                    return True
+                if st == 'Alarm':
+                    return False
+                break
+        time.sleep(0.03)
+    return False
+
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def _jog_send(ser, x, y, feed):
+    """Абсолютное перемещение в (x, y). Сначала $J= (GRBL 1.1), иначе G1."""
+    if not state.jog_use_g1:
+        ok, resp = _cmd(ser, f'$J=G21G90X{x:.3f}Y{y:.3f}F{feed}')
+        if ok:
+            return _wait_idle(ser)
+        if 'error:20' in resp or 'error:3' in resp or 'error:2' in resp:
+            state.jog_use_g1 = True   # старая прошивка без $J
+        else:
+            raise RuntimeError(f'GRBL: {resp}')
+    ok, resp = _cmd(ser, f'G1 F{feed} X{x:.3f} Y{y:.3f}')
+    if not ok:
+        raise RuntimeError(f'GRBL: {resp}')
+    return _wait_idle(ser)
+
+
+def jog_begin(feed):
+    if state.thread and state.thread.is_alive():
+        return False, 'Идёт гравировка, подождите'
+    if state.mark_thread and state.mark_thread.is_alive():
+        return False, 'Идёт разметка, подождите'
+    with state._jog_lock:
+        try:
+            existing = state.get_ser()
+            if state.origin_set and existing and existing.is_open:
+                # 0,0 уже задан — едем туда, отсюда начинается пульт
+                ser = existing
+                ser.write(b'$X\n'); time.sleep(0.3); ser.flushInput()
+                _cmd(ser, 'G21'); _cmd(ser, 'G90'); _cmd(ser, 'M5')
+                _cmd(ser, 'G0 X0 Y0', timeout=60)
+                _wait_idle(ser)
+                msg = 'Пульт открыт — голова вернулась в 0,0'
+            else:
+                # 0,0 не задан — текущее положение головы и есть ноль
+                ser = _open_fresh_serial()
+                state.set_ser(ser)
+                ser.write(b'\x18'); time.sleep(2); ser.flushInput()
+                ser.write(b'$X\n'); time.sleep(0.5); ser.flushInput()
+                _cmd(ser, 'G21'); _cmd(ser, 'G90'); _cmd(ser, 'M5')
+                _cmd(ser, 'G92 X0 Y0')
+                state.origin_set   = True
+                state.needs_homing = False
+                msg = 'Пульт открыт — текущая точка принята за 0,0'
+            state.jog_x = 0.0
+            state.jog_y = 0.0
+            state.jogging = True
+            state.status  = 'jogging'
+            state.message = msg
+            return True, msg
+        except serial.SerialException as e:
+            state.status  = 'error'
+            state.message = f'Порт недоступен: {e}'
+            state.close_ser()
+            return False, state.message
+        except Exception as e:
+            state.status  = 'error'
+            state.message = f'Ошибка пульта: {e}'
+            return False, state.message
+
+
+def _jog_target(x, y, feed):
+    """Зажать цель в поле и поехать. Возвращает (ok, msg, blocked)."""
+    ww, wh = settings.WORK_WIDTH_MM, settings.WORK_HEIGHT_MM
+    tx, ty = _clamp(x, 0.0, ww), _clamp(y, 0.0, wh)
+    blocked = []
+    if x < 0:  blocked.append('X0')
+    if y < 0:  blocked.append('Y0')
+    if x > ww: blocked.append('Xmax')
+    if y > wh: blocked.append('Ymax')
+    if abs(tx - state.jog_x) < 1e-6 and abs(ty - state.jog_y) < 1e-6:
+        return True, 'Упор — дальше нельзя', blocked
+    ser = state.get_ser()
+    if not ser or not ser.is_open:
+        state.jogging = False
+        return False, 'Соединение с гравером потеряно — откройте пульт заново', blocked
+    if not _jog_send(ser, tx, ty, feed):
+        return False, 'GRBL не дошёл до точки (Alarm или таймаут)', blocked
+    state.jog_x, state.jog_y = tx, ty
+    msg = f'X {tx:.2f} · Y {ty:.2f}'
+    if blocked:
+        msg += ' — упор'
+    state.message = 'Пульт: ' + msg
+    return True, msg, blocked
+
+
+def jog_move(dx, dy, feed):
+    if not state.jogging:
+        return False, 'Пульт не открыт', []
+    with state._jog_lock:
+        try:
+            return _jog_target(state.jog_x + dx, state.jog_y + dy, feed)
+        except Exception as e:
+            return False, str(e), []
+
+
+def jog_goto(x, y, feed):
+    if not state.jogging:
+        return False, 'Пульт не открыт', []
+    with state._jog_lock:
+        try:
+            return _jog_target(x, y, feed)
+        except Exception as e:
+            return False, str(e), []
+
+
+def jog_zero_here():
+    """Объявить текущую точку новым 0,0."""
+    if not state.jogging:
+        return False, 'Пульт не открыт'
+    with state._jog_lock:
+        ser = state.get_ser()
+        ok, resp = _cmd(ser, 'G92 X0 Y0')
+        if not ok:
+            return False, f'GRBL: {resp}'
+        state.jog_x = state.jog_y = 0.0
+        state.origin_set = True
+        state.message = 'Пульт: текущая точка — новый 0,0'
+        return True, 'OK'
+
+
+def jog_fire(power, ms):
+    """
+    «Выстрел»: короткий импульс в текущей точке, чтобы увидеть, куда светит лазер.
+    В лазерном режиме GRBL ($32=1) луч горит только во время движения, поэтому
+    импульс — это микроход на 0.2 мм туда и обратно с подобранной подачей.
+    """
+    if not state.jogging:
+        return False, 'Пульт не открыт'
+    with state._jog_lock:
+        ser = state.get_ser()
+        x, y = state.jog_x, state.jog_y
+        d = 0.2
+        x2 = x + d if x + d <= settings.WORK_WIDTH_MM else x - d
+        feed = max(1, int(2 * d / (max(ms, 20) / 60000.0)))   # мм/мин
+        try:
+            _cmd(ser, f'M3 S{int(power)}')
+            _cmd(ser, f'G1 F{feed} X{x2:.3f} Y{y:.3f}', timeout=30)
+            _cmd(ser, f'G1 X{x:.3f} Y{y:.3f}', timeout=30)
+        finally:
+            _cmd(ser, 'M5')
+        _wait_idle(ser)
+        state.message = f'Выстрел в X {x:.2f} · Y {y:.2f}'
+        return True, 'OK'
+
+
+def jog_end():
+    """Закрыть пульт. Соединение и 0,0 остаются — можно сразу гравировать."""
+    with state._jog_lock:
+        ser = state.get_ser()
+        if ser and ser.is_open:
+            try:
+                ser.write(b'\x85')   # отменить недоеханный $J
+                _cmd(ser, 'M5')
+            except Exception:
+                pass
+        state.jogging = False
+        if state.status == 'jogging':
+            state.status  = 'idle'
+            state.message = 'Пульт закрыт'
+    return True, 'OK'
+
+
 # ── Public API ───────────────────────────────────────────────────────────────
 
 def start_layout(layout, power, speed, spacing, recal_count=0):
@@ -640,6 +878,8 @@ def start_layout(layout, power, speed, spacing, recal_count=0):
         return False, 'Уже выполняется'
     if state.mark_thread and state.mark_thread.is_alive():
         return False, 'Идёт разметка — дождитесь или отмените'
+    if state.jogging:
+        return False, 'Открыт пульт — сначала закройте его'
     if state.needs_homing and not state.origin_set:
         return False, 'NEEDS_HOMING'
     state.reset()
@@ -700,6 +940,9 @@ def get_status():
         'mark_x':        round(state.mark_x, 2),
         'mark_y':        round(state.mark_y, 2),
         'mark_corners':  state.mark_corners,
+        'jogging':       state.jogging,
+        'jog_x':         round(state.jog_x, 3),
+        'jog_y':         round(state.jog_y, 3),
     }
 
 

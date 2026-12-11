@@ -149,6 +149,38 @@ def api_mark_abort(request):
     return JsonResponse({'ok': ok, 'msg': msg})
 
 
+# ── Пульт (ручной джог) ─────────────────────────────────────────────────────
+
+def _jog_feed(d):
+    return int(max(50, min(float(d.get('feed', 2000)), 10000)))
+
+
+@csrf_exempt
+def api_jog(request, action):
+    d = json.loads(request.body or b'{}')
+    blocked = []
+    if action == 'begin':
+        ok, msg = engraver.jog_begin(_jog_feed(d))
+    elif action == 'move':
+        ok, msg, blocked = engraver.jog_move(float(d.get('dx', 0)), float(d.get('dy', 0)), _jog_feed(d))
+    elif action == 'goto':
+        ok, msg, blocked = engraver.jog_goto(float(d.get('x', 0)), float(d.get('y', 0)), _jog_feed(d))
+    elif action == 'zero':
+        ok, msg = engraver.jog_zero_here()
+    elif action == 'fire':
+        power = int(max(1, min(int(d.get('power', 50)), 1000)))
+        ms    = int(max(20, min(int(d.get('ms', 200)), 3000)))
+        ok, msg = engraver.jog_fire(power, ms)
+    elif action == 'end':
+        ok, msg = engraver.jog_end()
+    else:
+        raise Http404
+    s = engraver.state
+    return JsonResponse({'ok': ok, 'msg': msg, 'blocked': blocked,
+                         'x': round(s.jog_x, 3), 'y': round(s.jog_y, 3),
+                         'jogging': s.jogging})
+
+
 # ── Recalibration log ────────────────────────────────────────────────────────
 
 def api_recal_log(request):

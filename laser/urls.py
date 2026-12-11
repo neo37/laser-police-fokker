@@ -19,6 +19,8 @@ urlpatterns = [
     path('api/mark/begin/',              views.api_mark_begin,    name='api_mark_begin'),
     path('api/mark/stop/',               views.api_mark_stop,     name='api_mark_stop'),
     path('api/mark/abort/',              views.api_mark_abort,    name='api_mark_abort'),
+    # Пульт: begin | move | goto | zero | fire | end
+    path('api/jog/<str:action>/',        views.api_jog,           name='api_jog'),
     path('api/convert-bw/',             views.api_convert_bw,    name='api_convert_bw'),
     # G-code files
     path('api/save-gcode/',              views.api_save_gcode,    name='api_save_gcode'),

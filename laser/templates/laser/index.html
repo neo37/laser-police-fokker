@@ -409,6 +409,55 @@ header h1 { font-size: 15px; color: var(--cyan); letter-spacing: 3px; }
 }
 #btn-mark-abort:hover { border-color: #888; color: #ccc; }
 
+/* ── Пульт (ручной джог) ─────────────────────────── */
+#btn-jog-open {
+  width: 100%; padding: 8px; background: #0a2a2a; border: 1px solid var(--cyan);
+  color: var(--cyan); border-radius: 3px; cursor: pointer; font-family: monospace;
+  font-size: 12px; letter-spacing: 1px;
+}
+#btn-jog-open:hover { background: #10393a; }
+#btn-jog-open:disabled { opacity: .4; cursor: default; }
+#jog-pad { display: none; }
+#jog-pad.show { display: block; }
+#jog-pos { font-size: 15px; font-weight: bold; color: var(--cyan); text-align: center; margin: 4px 0 2px; }
+#jog-flash { font-size: 10px; color: var(--red); text-align: center; min-height: 13px; }
+#jog-phase { font-size: 11px; color: #ccc; line-height: 1.5; margin: 6px 0 8px; min-height: 32px; }
+#jog-phase b { color: var(--yellow); }
+.jog-steps { display: flex; gap: 3px; margin-bottom: 8px; }
+.jog-steps button {
+  flex: 1; padding: 4px 0; background: #1a1a1a; border: 1px solid #333; color: #999;
+  border-radius: 3px; cursor: pointer; font-family: monospace; font-size: 11px;
+}
+.jog-steps button.on { border-color: var(--cyan); color: var(--cyan); background: #0a2020; }
+.jog-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  width: 186px; margin: 0 auto 8px; user-select: none; touch-action: none;
+}
+.jog-grid button {
+  height: 52px; background: #1c1c1c; border: 1px solid #3a3a3a; color: #ddd;
+  border-radius: 6px; cursor: pointer; font-family: monospace; font-size: 18px;
+}
+.jog-grid button:hover  { border-color: var(--cyan); }
+.jog-grid button:active, .jog-grid button.held { background: #0a2a2a; border-color: var(--cyan); color: var(--cyan); }
+.jog-grid button small { display: block; font-size: 9px; color: #777; }
+.jog-grid button.blocked { border-color: #522; color: #744; }
+#jog-fire { background: #2a0a0a; border-color: var(--red); color: var(--red); font-size: 13px; }
+#jog-fire:hover { background: #3a1010; }
+#btn-jog-mark {
+  width: 100%; padding: 10px; background: #2a1a0a; border: 2px solid var(--yellow);
+  color: var(--yellow); border-radius: 5px; cursor: pointer; font-family: monospace;
+  font-size: 13px; font-weight: bold; letter-spacing: 1px; margin-bottom: 6px;
+}
+#btn-jog-mark:hover { background: #3a2a10; }
+#btn-jog-mark:disabled { opacity: .4; cursor: default; }
+.jog-row { display: flex; gap: 4px; margin-bottom: 6px; }
+.jog-row button {
+  flex: 1; padding: 5px; background: #1a1a1a; border: 1px solid #444; color: #aaa;
+  border-radius: 3px; cursor: pointer; font-family: monospace; font-size: 11px;
+}
+.jog-row button:hover { border-color: #888; color: #ddd; }
+.jog-hint { font-size: 9px; color: #444; line-height: 1.5; margin-top: 4px; }
+
 /* ── Footer ──────────────────────────────────────── */
 footer {
   background: var(--bg2);
@@ -538,6 +587,71 @@ footer {
       </div>
       <button id="btn-calibrate" onclick="doCalibrate()">⊕ Задать 0,0</button>
       <div id="calib-indicator">Не задано</div>
+    </div>
+
+    <!-- ── Пульт: ручная разметка области ── -->
+    <div class="rp-section" id="jog-section">
+      <h2>Пульт — разметка вручную</h2>
+      <div id="jog-intro" style="font-size:10px;color:#555;line-height:1.5;margin-bottom:8px">
+        Выбери картинку на холсте и открой пульт.<br>
+        Подведи голову к точке начала → «Отметить начало».<br>
+        Конец подставится сам по пропорциям картинки — подвинь, если надо.<br>
+        За 0,0 уехать нельзя: там упор.
+      </div>
+      <button id="btn-jog-open" onclick="jogOpen()">✥ Открыть пульт</button>
+
+      <div id="jog-pad">
+        <div id="jog-pos">X 0.00 · Y 0.00</div>
+        <div id="jog-flash"></div>
+        <div id="jog-phase"></div>
+
+        <div class="jog-steps" id="jog-steps">
+          <button data-step="0.1">0.1</button>
+          <button data-step="1" class="on">1</button>
+          <button data-step="5">5</button>
+          <button data-step="10">10</button>
+          <button data-step="50">50</button>
+        </div>
+
+        <div class="jog-grid">
+          <span></span>
+          <button data-dx="0"  data-dy="1"  id="jog-yp">▲<small>Y+</small></button>
+          <span></span>
+          <button data-dx="-1" data-dy="0"  id="jog-xm">◀<small>X−</small></button>
+          <button id="jog-fire" onclick="jogFire()" title="Короткий импульс — увидеть, куда светит лазер (F)">◉<small style="color:#a44">выстрел</small></button>
+          <button data-dx="1"  data-dy="0"  id="jog-xp">▶<small>X+</small></button>
+          <span></span>
+          <button data-dx="0"  data-dy="-1" id="jog-ym">▼<small>Y−</small></button>
+          <span></span>
+        </div>
+
+        <button id="btn-jog-mark" onclick="jogMark()">◎ Отметить начало</button>
+        <div class="jog-row">
+          <button onclick="jogResetMarks()" title="Сбросить отмеченные точки">↺ Заново</button>
+          <button onclick="jogZeroHere()" title="Объявить текущую точку новым 0,0">⊕ Здесь 0,0</button>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Выстрел, %</label>
+            <input type="number" id="jog-fire-pct" min="1" max="100" step="1" value="5">
+          </div>
+          <div class="field">
+            <label>Выстрел, мс</label>
+            <input type="number" id="jog-fire-ms" min="20" max="3000" step="50" value="150">
+          </div>
+        </div>
+        <div class="field">
+          <label>Скорость пульта (мм/мин)</label>
+          <input type="number" id="jog-feed" min="50" max="10000" step="100" value="2000">
+        </div>
+        <div class="jog-row">
+          <button onclick="jogClose()">✕ Закрыть пульт</button>
+        </div>
+        <div class="jog-hint">
+          Клавиши: стрелки — шаг, F — выстрел, Enter — отметить.<br>
+          Кнопку можно держать — голова едет шагами, пока держишь.
+        </div>
+      </div>
     </div>
 
     <!-- ── Rectangle marking (физическая разметка лазером) ── -->
@@ -1078,6 +1192,7 @@ function render() {
   drawGrid();
   drawMarkRect();
   drawObjects();
+  drawJog();
 }
 
 function scheduleRender() {
@@ -1723,6 +1838,296 @@ function finishMarking(corners) {
   scheduleRender();
 }
 
+// ── Пульт: ручная разметка области ──────────────────────
+// Голова ездит кнопками. Сначала отмечается точка начала вывода; конец
+// подставляется сам — по пропорциям выбранной картинки — и голова туда
+// приезжает. Конец можно двигать: прямоугольник и картинка на холсте
+// пересчитываются на каждом шаге, картинка вписывается с сохранением
+// пропорций и прижимается к точке начала.
+const jog = {
+  active: false, x: 0, y: 0, step: 1, busy: false, hold: false,
+  phase: 'start',          // 'start' | 'end' | 'done'
+  start: null,             // {x,y} мм
+  objIdx: -1, snap: null,  // картинка и её геометрия до разметки
+  blocked: [],
+};
+
+function jogFeed() { return parseInt(g('jog-feed').value) || 2000; }
+
+async function jogApi(action, body) {
+  const r = await fetch(`/api/jog/${action}/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  return r.json();
+}
+
+let _jogFlashT = null;
+function jogFlash(text, color) {
+  const el = g('jog-flash');
+  el.style.color = color || 'var(--red)';
+  el.textContent = text || '';
+  clearTimeout(_jogFlashT);
+  if (text) _jogFlashT = setTimeout(() => { el.textContent = ''; }, 2500);
+}
+
+function jogApplyPos(d) {
+  if (typeof d.x === 'number') { jog.x = d.x; jog.y = d.y; }
+  jog.blocked = d.blocked || [];
+  g('jog-pos').textContent = `X ${jog.x.toFixed(2)} · Y ${jog.y.toFixed(2)}`;
+  g('jog-xm').classList.toggle('blocked', jog.x <= 0);
+  g('jog-ym').classList.toggle('blocked', jog.y <= 0);
+  g('jog-xp').classList.toggle('blocked', jog.x >= WORK_W);
+  g('jog-yp').classList.toggle('blocked', jog.y >= WORK_H);
+  if (jog.blocked.includes('X0') || jog.blocked.includes('Y0')) jogFlash('Упор: за 0 ехать нельзя');
+  else if (jog.blocked.length) jogFlash('Край рабочего поля');
+}
+
+function jogTargetObj() {
+  if (selIdx >= 0 && selIdx < objects.length) return selIdx;
+  if (objects.length === 1) return 0;
+  return -1;
+}
+
+function jogRenderPhase() {
+  const ph = g('jog-phase'), btn = g('btn-jog-mark');
+  btn.disabled = false;
+  if (jog.phase === 'start') {
+    const oi = jogTargetObj();
+    ph.innerHTML = '<b>1/2</b> Подведи голову к <b>точке начала</b> вывода и нажми «Отметить начало».' +
+      (oi < 0 ? '<br><span style="color:#a66">Картинка не выбрана — конец не подставится сам.</span>' : '');
+    btn.textContent = '◎ Отметить начало';
+  } else if (jog.phase === 'end') {
+    const r = markRect;
+    const sz = r ? `${(r.right - r.left).toFixed(1)}×${(r.top - r.bottom).toFixed(1)} мм` : '';
+    const o = jog.objIdx >= 0 ? objects[jog.objIdx] : null;
+    const isz = o ? ` · картинка ${o.w.toFixed(1)}×${o.h.toFixed(1)}` : '';
+    ph.innerHTML = `<b>2/2</b> Конец подставлен по пропорциям. Подвинь, если надо, и нажми «Отметить конец».<br>` +
+      `<span style="color:var(--cyan)">${sz}${isz}</span>` +
+      (o && o.rot ? '<br><span style="color:#a66">Картинка повёрнута — вписывается без учёта поворота.</span>' : '');
+    btn.textContent = '◎ Отметить конец';
+  } else {
+    const r = markRect;
+    ph.innerHTML = `<b>✓ Готово.</b> Область ${(r.right - r.left).toFixed(1)}×${(r.top - r.bottom).toFixed(1)} мм. ` +
+      'Можно закрыть пульт и гравировать.';
+    btn.textContent = '✓ Размечено';
+    btn.disabled = true;
+  }
+}
+
+async function jogOpen() {
+  g('btn-jog-open').disabled = true;
+  g('status-msg').textContent = 'Пульт: подключение…';
+  try {
+    const d = await jogApi('begin', { feed: jogFeed() });
+    if (!d.ok) { alert('Пульт не открылся: ' + d.msg); g('btn-jog-open').disabled = false; return; }
+    jog.active = true; jog.phase = 'start'; jog.start = null;
+    jog.objIdx = -1; jog.snap = null;
+    g('btn-jog-open').style.display = 'none';
+    g('jog-intro').style.display = 'none';
+    g('jog-pad').classList.add('show');
+    g('btn-mark').disabled = true;
+    jogApplyPos(d);
+    jogRenderPhase();
+    g('status-msg').textContent = d.msg;
+    updCalibIndicatorSafe(true);
+    scheduleRender();
+  } catch (e) {
+    alert('Ошибка: ' + e);
+    g('btn-jog-open').disabled = false;
+  }
+}
+
+async function jogClose() {
+  jog.hold = false;
+  try { await jogApi('end'); } catch (_) {}
+  jog.active = false;
+  g('jog-pad').classList.remove('show');
+  g('btn-jog-open').style.display = '';
+  g('btn-jog-open').disabled = false;
+  g('jog-intro').style.display = '';
+  g('btn-mark').disabled = false;
+  g('status-msg').textContent = 'Пульт закрыт';
+  scheduleRender();
+}
+
+async function jogSend(action, body) {
+  if (jog.busy) return null;
+  jog.busy = true;
+  try {
+    const d = await jogApi(action, Object.assign({ feed: jogFeed() }, body));
+    if (!d.ok) { jogFlash(d.msg); }
+    jogApplyPos(d);
+    if (!d.jogging && jog.active) { jogFlash(d.msg); }
+    if (jog.phase === 'end') jogLiveFit();
+    jogRenderPhase();
+    scheduleRender();
+    return d;
+  } catch (e) {
+    jogFlash('Нет связи: ' + e);
+    return null;
+  } finally {
+    jog.busy = false;
+  }
+}
+
+function jogMove(ux, uy) {
+  return jogSend('move', { dx: ux * jog.step, dy: uy * jog.step });
+}
+
+async function jogHold(btn, ux, uy) {
+  jog.hold = true;
+  btn.classList.add('held');
+  await jogMove(ux, uy);
+  const t0 = Date.now();
+  while (jog.hold && Date.now() - t0 < 350) await new Promise(r => setTimeout(r, 30));
+  while (jog.hold) {
+    const d = await jogMove(ux, uy);
+    if (!d || !d.ok || (d.blocked && d.blocked.length)) break;
+  }
+  btn.classList.remove('held');
+}
+
+async function jogFire() {
+  if (!jog.active || jog.busy) return;
+  const pct = Math.max(1, Math.min(100, parseFloat(g('jog-fire-pct').value) || 5));
+  const ms  = Math.max(20, Math.min(3000, parseInt(g('jog-fire-ms').value) || 150));
+  const d = await jogSend('fire', { power: Math.round(pct * 10), ms });
+  if (d && d.ok) jogFlash(`Выстрел: X ${jog.x.toFixed(2)} · Y ${jog.y.toFixed(2)}`, 'var(--yellow)');
+}
+
+async function jogZeroHere() {
+  if (jog.start && !confirm('Отмеченные точки сбросятся. Сделать текущую точку новым 0,0?')) return;
+  jogResetMarks();
+  const d = await jogSend('zero', {});
+  if (d && d.ok) jogFlash('Текущая точка — новый 0,0', 'var(--green)');
+}
+
+function jogResetMarks() {
+  if (jog.objIdx >= 0 && jog.snap && objects[jog.objIdx]) {
+    Object.assign(objects[jog.objIdx], jog.snap);
+    updatePropsFields(); recalcTime();
+  }
+  jog.phase = 'start'; jog.start = null; jog.objIdx = -1; jog.snap = null;
+  markRect = null;
+  jogRenderPhase();
+  scheduleRender();
+}
+
+// Прямоугольник от начала до текущей головы; картинка вписывается в него
+// с сохранением пропорций и прижимается к углу начала.
+function jogLiveFit() {
+  if (!jog.start) return;
+  const sx = jog.start.x, sy = jog.start.y, ex = jog.x, ey = jog.y;
+  const left = Math.min(sx, ex), right = Math.max(sx, ex);
+  const bottom = Math.min(sy, ey), top = Math.max(sy, ey);
+  markRect = { left, right, bottom, top };
+  if (jog.objIdx < 0 || !objects[jog.objIdx]) return;
+  const rw = right - left, rh = top - bottom;
+  if (rw < 0.5 || rh < 0.5) return;
+  const obj = objects[jog.objIdx];
+  const ar = jog.snap.w / jog.snap.h;
+  let w, h;
+  if (rw / rh > ar) { h = rh; w = h * ar; } else { w = rw; h = w / ar; }
+  obj.w = w; obj.h = h;
+  obj.x = (sx <= ex) ? left : right - w;
+  obj.y = (sy <= ey) ? bottom : top - h;
+  obj.origW = w; obj.origH = h;
+  updatePropsFields(); recalcTime();
+}
+
+async function jogMark() {
+  if (!jog.active || jog.busy) return;
+  if (jog.phase === 'start') {
+    jog.start = { x: jog.x, y: jog.y };
+    jog.objIdx = jogTargetObj();
+    jog.phase = 'end';
+    if (jog.objIdx < 0) {
+      markRect = { left: jog.x, right: jog.x, bottom: jog.y, top: jog.y };
+      jogRenderPhase(); scheduleRender();
+      return;
+    }
+    selIdx = jog.objIdx;
+    const o = objects[jog.objIdx];
+    jog.snap = { x: o.x, y: o.y, w: o.w, h: o.h, origW: o.origW, origH: o.origH };
+    // Конец по пропорциям: текущий размер картинки, в сторону, где хватает места.
+    const sx = jog.start.x, sy = jog.start.y;
+    const dirX = (WORK_W - sx >= o.w || WORK_W - sx >= sx) ? 1 : -1;
+    const dirY = (WORK_H - sy >= o.h || WORK_H - sy >= sy) ? 1 : -1;
+    const roomX = dirX > 0 ? WORK_W - sx : sx;
+    const roomY = dirY > 0 ? WORK_H - sy : sy;
+    const k = Math.min(1, roomX / o.w, roomY / o.h);
+    const ex = sx + dirX * o.w * k, ey = sy + dirY * o.h * k;
+    jogFlash(k < 1 ? `Картинка не влезала — уменьшена до ${(k * 100).toFixed(0)}%` : '', 'var(--yellow)');
+    jogLiveFit();
+    jogRenderPhase(); scheduleRender();
+    g('btn-jog-mark').disabled = true;
+    await jogSend('goto', { x: ex, y: ey });   // голова едет в предложенный конец
+    return;
+  }
+  if (jog.phase === 'end') {
+    jogLiveFit();
+    const r = markRect;
+    if (!r || r.right - r.left < 1 || r.top - r.bottom < 1) {
+      jogFlash('Слишком маленькая область — отодвинь конец хотя бы на 1 мм по обеим осям');
+      return;
+    }
+    jog.phase = 'done';
+    jogRenderPhase(); scheduleRender();
+    g('status-msg').textContent = `Размечено пультом: ${(r.right - r.left).toFixed(1)}×${(r.top - r.bottom).toFixed(1)} мм`;
+  }
+}
+
+function updCalibIndicatorSafe(set) {
+  const el = g('calib-indicator');
+  if (el && set) { el.className = 'ok'; el.textContent = '✓ 0,0 задан — машина вернётся сюда'; }
+}
+
+function drawJog() {
+  if (!jog.active) return;
+  ctx.save();
+  if (jog.start) {
+    const s = mmToCanvas(jog.start.x, jog.start.y);
+    ctx.fillStyle = '#0f0';
+    ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '10px monospace'; ctx.textAlign = 'left';
+    ctx.fillText('начало', s.x + 7, s.y + 12);
+  }
+  const p = mmToCanvas(jog.x, jog.y);
+  ctx.strokeStyle = '#f44'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(p.x - 10, p.y); ctx.lineTo(p.x + 10, p.y);
+  ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x, p.y + 10);
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+(function jogInit() {
+  g('jog-steps').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    jog.step = parseFloat(b.dataset.step);
+    for (const x of g('jog-steps').children) x.classList.toggle('on', x === b);
+  });
+  for (const b of document.querySelectorAll('.jog-grid button[data-dx]')) {
+    const ux = parseFloat(b.dataset.dx), uy = parseFloat(b.dataset.dy);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (!jog.busy) jogHold(b, ux, uy); });
+    const up = () => { jog.hold = false; };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointerleave', up);
+    b.addEventListener('pointercancel', up);
+  }
+  document.addEventListener('keydown', e => {
+    if (!jog.active) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    if (dirs[e.key]) { e.preventDefault(); jogMove(...dirs[e.key]); return; }
+    if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') { e.preventDefault(); jogFire(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); jogMark(); }
+  }, true);
+})();
+
 // ── Recalibration pause ────────────────────────────────
 async function resumeRecal(action) {
   g('btn-recal-continue').disabled = true;
@@ -1792,6 +2197,7 @@ function closeHomingModal() {
 
 async function startEngrave() {
   if (!objects.length) return;
+  if (jog.active) await jogClose();   // пульт держит порт — отпускаем перед гравировкой
 
   // Check if homing is required before even trying
   try {

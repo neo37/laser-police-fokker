@@ -129,6 +129,25 @@ The crosses are burned at your current engraving power, so they are permanent. T
 
 ---
 
+## The Jog Pad — Marking by Hand
+
+Sometimes you do not want the machine to go looking. You want to drive.
+
+Press **✥ Открыть пульт** and the right panel turns into a remote control: four arrows, a step selector (0.1 / 1 / 5 / 10 / 50 mm), and a red **◉ выстрел** button in the middle. Arrows on the keyboard work too; holding a button keeps the head stepping until you let go. Every move waits for GRBL to report `Idle` before the next one is sent, so a held button never stacks up a queue of moves that would carry on after you release it.
+
+The pad counts from 0,0 and refuses to go below it: a step past zero is simply not sent, and the panel says so. If 0,0 was not set yet, the point where the head is standing when you open the pad becomes zero; if it was, the head drives back there first. **⊕ Здесь 0,0** re-declares the current point as zero.
+
+The workflow is two clicks:
+
+1. Drive to where the picture should **start** and press **◎ Отметить начало** (or Enter).
+2. The opposite corner is computed from the selected image's proportions at its current size, and the head drives there by itself. The rectangle and the image appear on the canvas. Nudge the corner if you want; on every step the image is re-fitted inside the rectangle, proportions preserved, pinned to the start corner. Press **◎ Отметить конец**.
+
+**◉ Выстрел** (or `F`) fires a short low-power pulse at the current point so you can see where the beam will land. GRBL in laser mode (`$32=1`) only fires while moving, so the shot is a 0.2 mm wiggle there and back at a feed chosen to last the requested milliseconds. Power and duration are set under the pad (5 % / 150 ms by default).
+
+The pad keeps the serial connection and the zero alive, so ENGRAVE right after it goes straight to work: no reset, `G0 X0 Y0`, burn.
+
+---
+
 ## The Calibration Log
 
 `recal_log.jsonl` — one JSON object per pause event:
@@ -154,6 +173,12 @@ Across enough sessions, this data will tell you whether your machine drifts at a
 | `POST` | `/api/mark/begin/` | Start physical rectangle marking (jog-and-cross) |
 | `POST` | `/api/mark/stop/` | Freeze the current axis at the head's position |
 | `POST` | `/api/mark/abort/` | Cancel marking, laser off, stay put |
+| `POST` | `/api/jog/begin/` | Open the jog pad (`feed`) — keeps connection, ensures 0,0 |
+| `POST` | `/api/jog/move/` | Relative step (`dx`, `dy`, `feed`), clamped to the work area, never below 0 |
+| `POST` | `/api/jog/goto/` | Absolute move (`x`, `y`, `feed`), clamped the same way |
+| `POST` | `/api/jog/fire/` | Short pulse at the current point (`power` 1–1000, `ms`) |
+| `POST` | `/api/jog/zero/` | `G92 X0 Y0` at the current point |
+| `POST` | `/api/jog/end/` | Close the pad; connection and 0,0 stay |
 | `POST` | `/api/engrave-layout/` | Start engraving job with layout JSON |
 | `POST` | `/api/resume-recal/` | Unblock calibration pause (`action`: `continue` or `recalibrate`) |
 | `POST` | `/api/stop/` | Emergency stop |
